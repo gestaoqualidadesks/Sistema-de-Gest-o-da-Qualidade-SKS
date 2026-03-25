@@ -1,0 +1,119 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: materiais
+    // Fields:
+    //   - nome: string (required)
+    //   - largura: number (required)
+    //   - comprimento: number (required)
+    //   - espessura: number (required)
+    //   - gramatura: number (required)
+    //   - estoqueMinimo: number (required)
+    //   - pedidoMinimo: number (required)
+    //   - tipo: string (required)
+    //   - createdAt: timestamp (required)
+    //
+    // Collection: movimentacoes
+    // Fields:
+    //   - materialId: string (required)
+    //   - tipoMovimentacao: string (required, enum: ["Entrada", "Saída"])
+    //   - data: timestamp (required)
+    //   - quantidade: number (required)
+    //   - osEmpenhada: string (optional)
+    //   - createdAt: timestamp (required)
+    //
+    // ===============================================================
+
+    function isValidMaterial(data) {
+      return data.keys().hasAll(['nome', 'largura', 'comprimento', 'espessura', 'gramatura', 'estoqueMinimo', 'pedidoMinimo', 'tipo', 'createdAt']) &&
+             data.nome is string && data.nome.size() > 0 && data.nome.size() < 200 &&
+             data.largura is number && data.largura > 0 &&
+             data.comprimento is number && data.comprimento > 0 &&
+             data.espessura is number && data.espessura > 0 &&
+             data.gramatura is number && data.gramatura > 0 &&
+             data.estoqueMinimo is number && data.estoqueMinimo >= 0 &&
+             data.pedidoMinimo is number &&
+             data.tipo is string && data.tipo.size() > 0 &&
+             data.createdAt is timestamp;
+    }
+
+    function isValidMovimentacao(data) {
+      return data.keys().hasAll(['materialId', 'tipoMovimentacao', 'data', 'quantidade', 'createdAt']) &&
+             data.materialId is string &&
+             data.tipoMovimentacao in ['Entrada', 'Saída'] &&
+             data.data is timestamp &&
+             data.quantidade is number && data.quantidade > 0 &&
+             (!('osEmpenhada' in data) || (data.osEmpenhada is string && data.osEmpenhada.size() < 100)) &&
+             data.createdAt is timestamp;
+    }
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function getUserData() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() && (
+        (exists(/databases/$(database)/documents/users/$(request.auth.uid)) && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin') || 
+        (request.auth.token.email == "gestao.qualidade.sks@gmail.com" && request.auth.token.email_verified == true)
+      );
+    }
+
+    function canEditMaterials() {
+      return isAdmin() || (isAuthenticated() && exists(/databases/$(database)/documents/users/$(request.auth.uid)) && getUserData().role == 'editor' && getUserData().permissions.canEditMaterials == true);
+    }
+
+    function canEditStock() {
+      return isAdmin() || (isAuthenticated() && exists(/databases/$(database)/documents/users/$(request.auth.uid)) && getUserData().role == 'editor' && getUserData().permissions.canEditStock == true);
+    }
+
+    function isValidUser(data) {
+      return data.keys().hasAll(['uid', 'email', 'role', 'permissions']) &&
+             data.uid is string &&
+             data.email is string && data.email.size() > 0 &&
+             data.role in ['admin', 'editor', 'viewer'] &&
+             data.permissions is map &&
+             data.permissions.keys().hasAll(['canEditMaterials', 'canEditStock']) &&
+             data.permissions.canEditMaterials is bool &&
+             data.permissions.canEditStock is bool;
+    }
+
+    match /users/{userId} {
+      allow read: if isAuthenticated() && (isAdmin() || request.auth.uid == userId);
+      allow create: if isAuthenticated() && isValidUser(request.resource.data) && (
+        (request.auth.uid == userId && (
+          (request.auth.token.email == "gestao.qualidade.sks@gmail.com" && request.resource.data.role == 'admin') ||
+          (request.auth.token.email != "gestao.qualidade.sks@gmail.com" && request.resource.data.role == 'viewer' && 
+           request.resource.data.permissions.canEditMaterials == false &&
+           request.resource.data.permissions.canEditStock == false)
+        )) ||
+        isAdmin()
+      );
+      allow update: if isAdmin() && isValidUser(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    match /settings/{settingId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /materiais/{materialId} {
+      allow read: if isAuthenticated();
+      allow create, update, delete: if canEditMaterials();
+    }
+
+    match /movimentacoes/{movId} {
+      allow read: if isAuthenticated();
+      allow create: if canEditStock();
+      allow update, delete: if isAdmin();
+    }
+  }
+}

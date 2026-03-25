@@ -1,0 +1,82 @@
+{
+  "entities": {
+    "Material": {
+      "title": "Material",
+      "description": "Definição de uma chapa de polionda",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "ID único do material" },
+        "nome": { "type": "string", "description": "Nome gerado: Comprimento x Largura x Espessura x Gramatura" },
+        "largura": { "type": "number", "description": "Largura (altura) em mm" },
+        "comprimento": { "type": "number", "description": "Comprimento (sentido do alvéolo) em mm" },
+        "espessura": { "type": "number", "description": "Espessura em mm" },
+        "gramatura": { "type": "number", "description": "Gramatura em g/m²" },
+        "estoqueMinimo": { "type": "number", "description": "Estoque mínimo" },
+        "pedidoMinimo": { "type": "number", "description": "Pedido mínimo calculado" },
+        "tipo": { "type": "string", "description": "Tipo do material" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["nome", "largura", "comprimento", "espessura", "gramatura", "estoqueMinimo", "tipo"]
+    },
+    "Movimentacao": {
+      "title": "Movimentação",
+      "description": "Registro de entrada ou saída de estoque",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "materialId": { "type": "string", "description": "ID do material relacionado" },
+        "tipoMovimentacao": { "type": "string", "enum": ["Entrada", "Saída"] },
+        "data": { "type": "string", "format": "date-time" },
+        "quantidade": { "type": "number" },
+        "osEmpenhada": { "type": "string", "description": "Ordem de Serviço" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["materialId", "tipoMovimentacao", "data", "quantidade"]
+    },
+    "User": {
+      "title": "Usuário",
+      "description": "Perfil de usuário com permissões",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "email": { "type": "string" },
+        "role": { "type": "string", "enum": ["admin", "editor", "viewer"] },
+        "permissions": {
+          "type": "object",
+          "properties": {
+            "canEditMaterials": { "type": "boolean" },
+            "canEditStock": { "type": "boolean" }
+          }
+        }
+      },
+      "required": ["uid", "email", "role"]
+    },
+    "AppSettings": {
+      "title": "Configurações",
+      "description": "Configurações de personalização da aplicação",
+      "type": "object",
+      "properties": {
+        "primaryColor": { "type": "string" },
+        "logoUrl": { "type": "string" }
+      }
+    }
+  },
+  "firestore": {
+    "/materiais": {
+      "schema": "Material",
+      "description": "Coleção de materiais cadastrados"
+    },
+    "/movimentacoes": {
+      "schema": "Movimentacao",
+      "description": "Histórico de movimentações de estoque"
+    },
+    "/users": {
+      "schema": "User",
+      "description": "Coleção de usuários do sistema"
+    },
+    "/settings": {
+      "schema": "AppSettings",
+      "description": "Configurações globais da aplicação"
+    }
+  }
+}

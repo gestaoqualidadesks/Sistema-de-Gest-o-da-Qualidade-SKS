@@ -1,0 +1,5 @@
+{
+  "name": "CONTROLE DE POLIONDAS",
+  "description": "Aplicação para gestão de estoque de chapas de polionda com cadastro de materiais, movimentação e relatórios.",
+  "requestFramePermissions": []
+}
